@@ -68,6 +68,7 @@ def calcular_qtd_chapas(area_total_mm2):
     return qtd, sobra, area_chapa
 
 def abrir_tela_calculo_tanque(dados_edicao=None):
+    id_edicao = None
     janela = tk.Toplevel()
     janela.title("Cálculo de Tanques")
     janela.geometry("600x640")
@@ -121,6 +122,20 @@ def abrir_tela_calculo_tanque(dados_edicao=None):
     fundo_tipo.bind("<<ComboboxSelected>>", toggle_campos_conicos)
     tampa_tipo.bind("<<ComboboxSelected>>", toggle_campos_conicos)
     toggle_campos_conicos()
+    if dados_edicao:
+        id_edicao = dados_edicao[0]
+        tipo_tanque.set(dados_edicao[1])
+        entrada_cliente.insert(0, dados_edicao[2])
+        entrada_diametro.insert(0, str(dados_edicao[3]))
+        entrada_altura.insert(0, str(dados_edicao[4]))
+        fundo_tipo.set(dados_edicao[5])
+        tampa_tipo.set(dados_edicao[6])
+        entrada_f_dmenor.insert(0, str(dados_edicao[11]) if dados_edicao[11] else "")
+        entrada_f_altura.insert(0, str(dados_edicao[12]) if dados_edicao[12] else "")
+        entrada_t_dmenor.insert(0, str(dados_edicao[13]) if dados_edicao[13] else "")
+        entrada_t_altura.insert(0, str(dados_edicao[14]) if dados_edicao[14] else "")
+        toggle_campos_conicos()
+
 
     # Resultados
     resultado_frame = ttk.LabelFrame(janela, text="Resultados do Cálculo")
@@ -161,4 +176,59 @@ def abrir_tela_calculo_tanque(dados_edicao=None):
         except Exception as e:
             messagebox.showerror("Erro", str(e))
 
-    ttk.Button(janela, text="Calcular", command=calcular).pack(pady=10)
+    def limpar():
+        entrada_cliente.delete(0, tk.END)
+        entrada_diametro.delete(0, tk.END)
+        entrada_altura.delete(0, tk.END)
+        entrada_f_dmenor.delete(0, tk.END)
+        entrada_f_altura.delete(0, tk.END)
+        entrada_t_dmenor.delete(0, tk.END)
+        entrada_t_altura.delete(0, tk.END)
+        resultado_area.set("")
+        resultado_volume.set("")
+        resultado_chapas.set("")
+        resultado_sobra.set("")
+
+    def salvar():
+        try:
+            tipo = tipo_tanque.get()
+            cliente = entrada_cliente.get().strip()
+            d = float(entrada_diametro.get().replace(",", "."))
+            h = float(entrada_altura.get().replace(",", "."))
+            fundo = fundo_tipo.get()
+            tampa = tampa_tipo.get()
+
+            fd_menor = float(entrada_f_dmenor.get()) if fundo == "Cônico" else None
+            fh_cone = float(entrada_f_altura.get()) if fundo == "Cônico" else None
+            td_menor = float(entrada_t_dmenor.get()) if tampa == "Cônico" else None
+            th_cone = float(entrada_t_altura.get()) if tampa == "Cônico" else None
+
+            if not cliente:
+                messagebox.showwarning("Aviso", "Informe o nome do cliente.")
+                return
+
+            area_total = calcular_area_total_tanque(d, h, fundo, tampa, fd_menor, fh_cone, td_menor, th_cone)
+            chapas, sobra, _ = calcular_qtd_chapas(area_total)
+            usuario_id = 1
+
+            dados = (
+                tipo, cliente, d, h, fundo, tampa,
+                area_total, chapas, sobra, usuario_id,
+                fd_menor, fh_cone, td_menor, th_cone
+            )
+
+            from app.controllers import controller_calculo_tanque
+            sucesso = controller_calculo_tanque.editar_calculo_tanque(id_edicao, dados) if id_edicao else controller_calculo_tanque.inserir_calculo_tanque(dados)
+            if sucesso:
+                messagebox.showinfo("Sucesso", "Cálculo salvo com sucesso!")
+                janela.destroy()
+            else:
+                messagebox.showerror("Erro", "Erro ao salvar cálculo.")
+        except Exception as e:
+            messagebox.showerror("Erro", str(e))
+
+    botoes = ttk.Frame(janela)
+    botoes.pack(pady=10)
+    ttk.Button(botoes, text="🧮 Calcular", command=calcular).pack(side="left", padx=10)
+    ttk.Button(botoes, text="💾 Salvar", command=salvar).pack(side="left", padx=10)
+    ttk.Button(botoes, text="♻️ Limpar", command=limpar).pack(side="left", padx=10)
